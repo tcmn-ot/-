@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
+    <link rel="apple-touch-icon" href="app-icon.png">
+    <link rel="icon" type="image/png" href="app-icon.png">
+
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>鳥取市医療看護専門学校OT学科 国家試験対策クイズ Webアプリ</title>
@@ -826,6 +829,11 @@
 </style>
 </head>
 <body>
+    <!-- Pull to Refresh Indicator -->
+    <div id="pullToRefreshIndicator" style="position: fixed; top: -60px; left: 0; right: 0; height: 50px; display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--card-bg); color: var(--primary); font-size: 0.85rem; font-weight: bold; z-index: 9999; border-bottom: 1px solid var(--border-color); transition: transform 0.2s ease, opacity 0.2s ease; box-shadow: var(--card-shadow); opacity: 0; pointer-events: none;">
+        <i id="ptrIcon" class="fa-solid fa-arrow-down" style="transition: transform 0.2s ease;"></i>
+        <span id="ptrText">下に引っ張って更新</span>
+    </div>
 
     <!-- App Header -->
     <header>
@@ -1176,12 +1184,26 @@
                         <strong>💾 学習データの自動保存について:</strong><br>
                         解答履歴、正解率、獲得EXP、連続学習日数、ブックマーク、各種設定は、<strong>すべてお使いのWebブラウザ内部（localStorage）に全自動で保存</strong>されます。ブラウザを閉じたりスマホを再起動してもデータが消えることはありません。
                     </p>
+                    <p style="margin-top: 10px; margin-bottom: 0;">
+                        <strong>🔄 アプリの更新（再読み込み）について:</strong><br>
+                        ホーム画面ショートカットからアプリを起動している場合、画面最上部で下にスワイプする（引っ張る）操作か、「設定」画面の「最新版に更新」ボタンを押すことで、保存データを維持したままいつでもアプリを最新状態に更新できます。
+                    </p>
                 </div>
             </div>
         </section>
 
         <section id="settingsView" class="view-section">
             <h2 style="font-size: 1.2rem; font-weight: bold; margin-bottom: 16px;">設定・データ管理</h2>
+
+            <div class="card" style="margin-bottom: 16px; border: 1px solid var(--primary); background: var(--primary-light);">
+                <h3 style="font-size: 1rem; font-weight: bold; margin-bottom: 8px; color: var(--primary);"><i class="fa-solid fa-rotate"></i> アプリの更新（最新版の取得）</h3>
+                <p style="font-size: 0.85rem; color: var(--text-color); margin-bottom: 12px; line-height: 1.5;">
+                    Web上の最新版アプリを読み込んで更新します。ホーム画面に追加したショートカットから起動している場合や、最新機能に切り替わらない場合にご使用ください。（学習データは安全に保持されます）
+                </p>
+                <button class="btn btn-primary" onclick="window.location.reload(true)">
+                    <i class="fa-solid fa-rotate"></i> 今すぐアプリを最新版に更新（再読み込み）
+                </button>
+            </div>
 
             <div class="card" style="margin-bottom: 16px; background: var(--success-light); border: 1px solid var(--success);">
                 <div style="display: flex; align-items: center; gap: 10px;">
@@ -2131,6 +2153,72 @@
 
         // Initialize Application
         let app;
+        
+        // Pull to Refresh Implementation
+        (function initPullToRefresh() {
+            let startY = 0;
+            let currentY = 0;
+            let isPulling = false;
+            const threshold = 70;
+            let indicator, ptrIcon, ptrText;
+
+            window.addEventListener('DOMContentLoaded', () => {
+                indicator = document.getElementById('pullToRefreshIndicator');
+                ptrIcon = document.getElementById('ptrIcon');
+                ptrText = document.getElementById('ptrText');
+            });
+
+            window.addEventListener('touchstart', (e) => {
+                if (window.scrollY === 0 || document.documentElement.scrollTop === 0) {
+                    startY = e.touches[0].clientY;
+                    isPulling = true;
+                } else {
+                    isPulling = false;
+                }
+            }, { passive: true });
+
+            window.addEventListener('touchmove', (e) => {
+                if (!isPulling || !indicator) return;
+                currentY = e.touches[0].clientY;
+                const dy = currentY - startY;
+
+                if (dy > 0 && (window.scrollY === 0 || document.documentElement.scrollTop === 0)) {
+                    const pullDistance = Math.min(dy * 0.5, 90);
+                    indicator.style.transform = `translateY(${pullDistance}px)`;
+                    indicator.style.opacity = Math.min(pullDistance / 50, 1);
+
+                    if (pullDistance >= threshold) {
+                        ptrIcon.style.transform = 'rotate(180deg)';
+                        ptrText.textContent = '離してアプリを最新版に更新';
+                    } else {
+                        ptrIcon.style.transform = 'rotate(0deg)';
+                        ptrText.textContent = '下に引っ張って更新';
+                    }
+                }
+            }, { passive: true });
+
+            window.addEventListener('touchend', (e) => {
+                if (!isPulling || !indicator) return;
+                isPulling = false;
+                const dy = currentY - startY;
+                const pullDistance = Math.min(dy * 0.5, 90);
+
+                if (pullDistance >= threshold && (window.scrollY === 0 || document.documentElement.scrollTop === 0)) {
+                    ptrIcon.className = 'fa-solid fa-rotate fa-spin';
+                    ptrText.textContent = '更新中...';
+                    indicator.style.transform = `translateY(60px)`;
+                    setTimeout(() => {
+                        window.location.reload(true);
+                    }, 300);
+                } else {
+                    indicator.style.transform = 'translateY(0px)';
+                    indicator.style.opacity = '0';
+                }
+                startY = 0;
+                currentY = 0;
+            });
+        })();
+
         window.addEventListener('DOMContentLoaded', () => {
             app = new ExamQuizApp();
         });
